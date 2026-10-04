@@ -170,7 +170,7 @@ Do not let one unit obtain every answer through technologies. An upgrade should 
 
 ## Initial Unit Roster
 
-Build the first prototype with six to eight units. This is enough to test counterplay without creating an unreadable roster.
+Build the first prototype with eight to nine units. This is enough to test counterplay without creating an unreadable roster.
 
 | Unit | Primary role | Secondary role | Target layer | Purpose |
 |---|---|---|---|---|
@@ -181,7 +181,8 @@ Build the first prototype with six to eight units. This is enough to test counte
 | Field Support | Support | Control | Ground | Shields or heals allies; can later gain a slow or EMP upgrade |
 | Artillery Platform | Siege | Chaff Clear | Ground | Long-range delayed splash damage; vulnerable to divers |
 | Fast Raider | Flanker / Diver | Carry | Ground | Fast backline threat with low durability |
-| Interceptor | Anti-Air | Chaff Clear | Air and Ground | Flexible but less efficient than dedicated ground or air specialists |
+| Interceptor | Anti-Air | Chaff Clear | Air and Ground | Fast aerial defender that intercepts aircraft and clears light targets, but is inefficient against tanks |
+| Sky Bomber | Siege | Chaff Clear | Ground | Slow flying artillery that bombs dense ground formations; vulnerable to Interceptors |
 
 ## Example Unit Templates
 
@@ -370,6 +371,61 @@ Technologies:
 - Disruptor Blades: Attacks apply 20% slow for 2 seconds
 ```
 
+### Interceptor
+
+```text
+Cost: 200
+Squad Size: 4
+Roles: Anti-Air, Chaff Clear
+Targets: Air and Ground
+HP: 230 per model
+Armor: 0
+Move Speed: 20 m/s
+Range: 55 m
+Damage: 32
+Attack Interval: 0.45 sec
+Projectiles per Attack: 2
+Damage Pattern: Single Target
+Target Priority: Nearest Air target; otherwise nearest Ground target
+Footprint: Small
+Preferred Position: Midline
+
+Special Rule: Flying unit. Ignores ground-unit collision and can move over ground formations.
+
+Technologies:
+- Tracking Missiles: +20 m range against Air targets
+- Flak Warheads: Attacks gain 2 m splash radius against Air targets
+- Reinforced Airframe: +80 HP per model
+```
+
+### Sky Bomber
+
+```text
+Cost: 275
+Squad Size: 1
+Roles: Siege, Chaff Clear
+Targets: Ground
+HP: 1,050
+Armor: 5
+Move Speed: 9 m/s
+Range: 85 m
+Damage: 300
+Attack Interval: 3.5 sec
+Projectiles per Attack: 1
+Damage Pattern: Splash
+Splash Radius: 7 m
+Target Priority: Largest group of Ground targets within range
+Footprint: Large
+Preferred Position: Backline
+
+Special Rule: Flying unit. Bomb lands 0.8 seconds after release. Cannot target Air units.
+
+Technologies:
+- Heavy Bomb Load: +150 damage and +1.5 sec attack interval
+- Incendiary Payload: Bomb applies 20 damage per second for 5 seconds
+- Defensive Turret: Can attack Air units within 35 m for low damage
+```
+
 ## Balance Targets
 
 Use these questions after every prototype test:
@@ -396,7 +452,7 @@ Do not include these features until the basic roster is fun and balanced:
 - Inventory items.
 - Multiple resource types.
 - Deep veterancy systems.
-- More than eight initial units.
+- More than nine initial units.
 
 ## Success Criteria
 
