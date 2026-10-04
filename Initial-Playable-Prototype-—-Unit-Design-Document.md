@@ -1,5 +1,3 @@
-# Initial Playable Prototype — Unit Design Document
-
 ## Purpose
 
 This document defines a simple, playable unit system for a round-based strategy autobattler. It is intended for an early prototype: the goal is readable battles, clear counters, and enough variety to test army composition, unit placement, and upgrade choices.
