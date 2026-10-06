@@ -1,36 +1,8 @@
-## Purpose
-
-This document defines a simple, playable unit system for a round-based strategy autobattler. It is intended for an early prototype: the goal is readable battles, clear counters, and enough variety to test army composition, unit placement, and upgrade choices.
-
-Keep the first version small. Every unit should have a clear job, a visible weakness, and at least one practical answer.
-
-## Core Principles
-
-- Units may have more than one role.
-- A unit's role is its battlefield job, not just its stats.
-- Expensive units should need protection or have a clear counter.
-- Cheap units should remain useful through numbers, screening, and target saturation.
-- Technologies should create meaningful choices, not only larger numbers.
-- Players should be able to understand why they won or lost by watching the battle.
-
-## Reference Roster Philosophy
-
-This prototype uses a counter-based roster philosophy inspired by established army autobattlers:
-
-- Cheap units create screens, target saturation, and early composition choices.
-- Anti-swarm units punish massed cheap units.
-- High-damage single-target units punish durable or expensive targets.
-- Tanks protect valuable damage units through effective HP and positioning.
-- Artillery punishes dense or stationary formations.
-- Fast units threaten exposed backline units.
-- Air units create a separate target layer that requires dedicated answers.
-- Technologies may strengthen a unit's main role or grant a limited secondary role.
-
-The goal is not to copy another game's roster or numerical values. Each unit should have its own identity, technologies, visuals, and balance values.
+Defines unit stats, deployment, combat behavior, status effects, and technology upgrades for a round-based strategy autobattler.
 
 ## Strategic Roles
 
-A unit can have one primary role and any number of secondary roles.
+Roles describe what a unit does in combat. A unit has one primary role and can have secondary roles.
 
 | Role | Purpose | Typical traits | Common counter |
 |---|---|---|---|
@@ -46,16 +18,16 @@ A unit can have one primary role and any number of secondary roles.
 
 ## Combat Layers
 
-The initial prototype has two target layers:
+Weapons can target two layers:
 
 - **Ground:** Standard walking or tracked units.
 - **Air:** Flying units.
 
-A weapon must explicitly state whether it can target Ground, Air, or Both. This creates simple composition decisions: an army that only attacks ground units is vulnerable to air units, while universal targeting should usually be less efficient or more expensive.
+Each weapon specifies whether it can target Ground, Air, or Both.
 
 ## Required Unit Stats
 
-Every unit should use the following core stats. Keep displayed values simple and use the same units everywhere.
+Each unit uses the following fields. Distances are in meters and time is in seconds.
 
 | Stat | Description |
 |---|---|
@@ -84,7 +56,7 @@ Every unit should use the following core stats. Keep displayed values simple and
 
 ### Damage and armor
 
-Use flat armor for the prototype:
+Armor subtracts a fixed amount from each hit:
 
 ```text
 Damage Taken = max(1, Raw Damage - Armor)
@@ -96,8 +68,6 @@ Examples:
 - A 5-damage attack against 5 armor deals 1 damage.
 - A 100-damage cannon against 5 armor deals 95 damage.
 
-This creates a natural difference between rapid low-damage weapons and heavy anti-tank weapons.
-
 ### Attack rate and DPS
 
 Use attack interval rather than a separate attack-speed stat.
@@ -106,11 +76,11 @@ Use attack interval rather than a separate attack-speed stat.
 Single-Target DPS = (Damage × Projectiles per Attack) / Attack Interval
 ```
 
-DPS is useful as an internal balancing reference, but should not be the only measure of power. Range, target type, splash, armor, movement, and targeting behavior matter just as much.
+This formula gives damage per second before armor, shields, and other effects.
 
 ### Targeting
 
-For the first playable version, use these simple rules:
+Target selection and movement follow these rules:
 
 - Units attack the nearest valid target in range.
 - A unit may only target the layers listed on its weapon.
@@ -125,13 +95,11 @@ For the first playable version, use these simple rules:
 - A squad continues fighting as long as at least one model remains.
 - Each living model contributes its own weapon damage.
 - Splash damage can hit multiple models.
-- A large single unit has one HP pool and is less vulnerable to splash, but is easier to focus with single-target damage.
+- A single-model unit has one HP pool.
 
-## Initial Placement Grid
+## Placement Grid
 
 The deployment board uses square grid cells. `Placement Footprint` is the rectangular area reserved when the player places one purchased squad or unit. Units move freely after combat begins; footprint only controls initial placement density and initial formation.
-
-Footprints are intentionally wider for squads with many bodies. A large swarm should not occupy the same placement area as one small model merely because both are low-cost or lightweight.
 
 | Footprint | Grid cells used | Intended units |
 |---|---:|---|
@@ -142,20 +110,20 @@ Footprints are intentionally wider for squads with many bodies. A large swarm sh
 | 3 × 3 | 9 | Heavy single unit or large artillery platform |
 | 4 × 3 | 12 | Wide heavy aircraft or large stationary structure |
 
-A squad occupies one placement footprint regardless of its number of models. Its models spawn across that reserved area. A wider footprint gives a squad more room to deploy, makes it easier to hit with long line attacks or large area effects, and creates meaningful orientation choices.
+Each purchase reserves one footprint. Squad models spawn within that area.
 
 ### Orientation
 
-Rectangular footprints can be rotated at placement time:
+Footprints can be rotated in 90-degree steps during placement. Rectangular footprints swap width and depth when rotated:
 
-- **Wide orientation:** More bodies begin side-by-side. This creates a broader screen and a faster initial engagement across a wider front.
-- **Deep orientation:** More bodies begin in a column. This is more compact laterally and can reduce exposure to wide horizontal attacks.
+- Wide orientation: Models start in more columns and fewer rows.
+- Deep orientation: Models start in fewer columns and more rows.
 
-For the first prototype, units may be rotated only in 90-degree increments. No footprint may overlap another footprint during placement.
+Placement footprints cannot overlap.
 
 ## Damage Patterns
 
-Use only these five patterns in the initial prototype.
+Weapons use the following damage patterns.
 
 | Pattern | Behavior | Main use |
 |---|---|---|
@@ -165,26 +133,24 @@ Use only these five patterns in the initial prototype.
 | Line | Damages targets along a path | Punishes tightly packed formations |
 | Damage over Time | Applies damage over a duration | Zone control and later anti-healing hooks |
 
-## Initial Status Effects
+## Status Effects
 
-Start with only a small set of status effects.
+Status effects change health, movement, attacks, or abilities.
 
 | Effect | Behavior | Notes |
 |---|---|---|
 | Shield | Extra HP that is damaged before normal HP | Can be given by a unit or support ability |
-| Slow | Reduces move speed by a percentage for a duration | Minimum move speed should remain above zero |
-| Stun | Prevents movement and attacking for a short duration | Use short durations; avoid repeat-locking units |
+| Slow | Reduces move speed by a percentage for a duration | Move speed remains above zero |
+| Stun | Prevents movement and attacking for a duration | Duration is defined by the source ability |
 | EMP | Disables abilities and shields for a short duration | Keep the exact disabled systems explicit |
-| Heal | Restores HP, up to maximum HP | Do not include resurrection in the first prototype |
-| Damage Buff | Increases damage by a percentage for a duration | Limit stacking rules clearly |
-
-Avoid stealth, evasion, critical hits, displacement, resurrection, permanent debuffs, and complex damage resistances in the first prototype.
+| Heal | Restores HP, up to maximum HP | Does not restore destroyed models |
+| Damage Buff | Increases damage by a percentage for a duration | Stacking behavior is not specified |
 
 ## Technology Upgrades
 
-Each unit should have **two to four** technologies. A technology may increase a stat or change the unit's role, but role-changing upgrades should be more interesting.
+Each unit has two to four technology upgrades. Upgrades modify stats, targeting, weapons, or abilities.
 
-Good prototype upgrade types:
+Upgrade types include:
 
 - +HP or +Armor for a tank.
 - +Range for artillery or backline damage.
@@ -195,11 +161,9 @@ Good prototype upgrade types:
 - Slow effect for a control unit.
 - Extra projectiles for a missile or shotgun unit.
 
-Do not let one unit obtain every answer through technologies. An upgrade should create a choice and a tradeoff, not erase the unit's weaknesses.
+## Unit Roster
 
-## Initial Unit Roster
-
-The first roster contains ten units. It covers core counter relationships without adding too many exceptions.
+The roster contains ten units.
 
 | Unit | Cost | Primary role | Secondary role | Target layer | Placement footprint | Purpose |
 |---|---:|---|---|---|---|---|
@@ -214,26 +178,9 @@ The first roster contains ten units. It covers core counter relationships withou
 | Sky Bomber | 275 | Siege | Chaff Clear | Ground | 4 × 3 | Flying bomber that pressures dense ground armies and must be answered by anti-air |
 | Artillery Platform | 300 | Siege | Chaff Clear | Ground | 3 × 3 | Long-range delayed splash damage that punishes grouped ground formations |
 
-## Counter Relationships
+## Unit Definitions
 
-The starter roster should support these broad responses:
-
-```text
-Scout Swarm and Rifle Squad screen expensive units.
-Auto Cannon and Sky Bomber punish screens and dense formations.
-Shield Guard resists rapid, low-damage fire and protects allies.
-Railgun punishes Shield Guard and other durable expensive units.
-Scout Swarm and Fast Raider delay or reach Railguns, Artillery, and Support.
-Artillery Platform punishes grouped screens and static backlines.
-Interceptor and Rifle Squad counter Sky Bomber and other aircraft.
-Positioning and defensive screens protect artillery, support, and anti-air units.
-```
-
-No unit should be the best answer to chaff, tanks, air, backlines, and siege simultaneously.
-
-## Example Unit Templates
-
-These numbers are placeholders for internal testing. Adjust them based on battle results, not only calculated DPS.
+The values below are provisional configuration values.
 
 ### Scout Swarm
 
@@ -242,7 +189,7 @@ Cost: 50
 Squad Size: 24
 Roles: Chaff / Screen, Flanker
 Targets: Ground
-Placement Footprint: 5 × 2 grid cells; rotatable
+Placement Footprint: 5 × 2 grid cells
 HP: 45 per model
 Armor: 0
 Move Speed: 15 m/s
@@ -254,7 +201,7 @@ Damage Pattern: Single Target
 Target Priority: Nearest
 Preferred Position: Frontline or Flank
 
-Notes: This is a wide, shallow melee swarm. It is deliberately large enough to create target saturation and meaningful formation choices.
+Formation: Models spawn in a wide, shallow formation.
 
 Technologies:
 - Reinforced Frames: +20 HP per model
@@ -269,7 +216,7 @@ Cost: 100
 Squad Size: 12
 Roles: Chaff / Screen, Anti-Air
 Targets: Air and Ground
-Placement Footprint: 4 × 2 grid cells; rotatable
+Placement Footprint: 4 × 2 grid cells
 HP: 80 per model
 Armor: 0
 Move Speed: 7 m/s
@@ -297,7 +244,7 @@ Cost: 150
 Squad Size: 2
 Roles: Chaff Clear, Midline DPS
 Targets: Ground
-Placement Footprint: 4 × 2 grid cells; rotatable
+Placement Footprint: 4 × 2 grid cells
 HP: 450 per model
 Armor: 5
 Move Speed: 7 m/s
@@ -310,7 +257,7 @@ Splash Radius: 2.5 m
 Target Priority: Nearest
 Preferred Position: Midline
 
-Notes: Two vehicles spawn across the footprint. Keep their spacing wide enough that one small splash hit does not always damage both.
+Formation: Two vehicles spawn across the footprint. Exact model spacing is not specified.
 
 Technologies:
 - High-Explosive Rounds: +1.5 m splash radius
@@ -353,7 +300,7 @@ Cost: 175
 Squad Size: 3
 Roles: Flanker / Diver, Carry
 Targets: Ground
-Placement Footprint: 3 × 2 grid cells; rotatable
+Placement Footprint: 3 × 2 grid cells
 HP: 260 per model
 Armor: 0
 Move Speed: 18 m/s
@@ -378,7 +325,7 @@ Cost: 200
 Squad Size: 4
 Roles: Anti-Air, Chaff Clear
 Targets: Air and Ground
-Placement Footprint: 4 × 2 grid cells; rotatable
+Placement Footprint: 4 × 2 grid cells
 HP: 230 per model
 Armor: 0
 Move Speed: 20 m/s
@@ -405,7 +352,7 @@ Cost: 200
 Squad Size: 1
 Roles: Support, Control
 Targets: Ground
-Placement Footprint: 3 × 2 grid cells; rotatable
+Placement Footprint: 3 × 2 grid cells
 HP: 700
 Armor: 5
 Move Speed: 6 m/s
@@ -457,7 +404,7 @@ Cost: 275
 Squad Size: 1
 Roles: Siege, Chaff Clear
 Targets: Ground
-Placement Footprint: 4 × 3 grid cells; rotatable
+Placement Footprint: 4 × 3 grid cells
 HP: 1,050
 Armor: 5
 Move Speed: 9 m/s
@@ -505,44 +452,3 @@ Technologies:
 - Long Barrel: +25 m range
 - Incendiary Shells: Applies 25 damage per second for 4 seconds
 ```
-
-## Balance Targets
-
-Use these questions after every prototype test:
-
-- Does every unit have a job that players can describe in one sentence?
-- Does each expensive unit have at least one affordable counter?
-- Can chaff delay expensive attacks without becoming the best damage option?
-- Does splash clear chaff efficiently without also being best against tanks?
-- Can fast units reach artillery and support, but still be stopped by defensive positioning?
-- Can a player understand target selection and movement from the battle alone?
-- Does every technology either strengthen a role or create a new role with a tradeoff?
-- Do large swarms use enough grid space to make formation and area damage meaningful?
-- Do rectangular squad footprints create useful wide-versus-deep placement choices?
-
-## Prototype Scope Limits
-
-Do not include these features until the basic roster is fun and balanced:
-
-- Random critical hits.
-- High-evasion systems.
-- Multiple altitude layers.
-- Complex terrain bonuses.
-- Large resistance matrices.
-- Permanent crowd control.
-- Resurrection.
-- Inventory items.
-- Multiple resource types.
-- Deep veterancy systems.
-- More than ten initial units.
-
-## Success Criteria
-
-The initial prototype is successful when:
-
-1. Players can identify the roles of units after one or two battles.
-2. Players can respond to a visible problem by changing units, technologies, or positioning.
-3. Battles produce understandable outcomes rather than unexplained stat checks.
-4. No single unit is the correct answer to chaff, tanks, air, backline units, and siege at the same time.
-5. The roster creates at least a few viable army compositions and counter-compositions.
-6. Unit footprint, orientation, and spawn formation create meaningful placement decisions before combat begins.
