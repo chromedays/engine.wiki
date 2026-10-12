@@ -1,4 +1,4 @@
-Authoritative per-unit configuration. The raw CSV below (`unit_stats.csv`) is the source of truth; the table is a transposed, read-only view of the same data. If they disagree, the CSV wins. Column types, units, blank-vs-zero semantics, and shared defaults are defined in the [Projectile Spec data dictionary](Projectile-Spec#7-csv-data-dictionary).
+Authoritative per-unit configuration. The raw CSV below (`unit_stats.csv`) is the source of truth; the table is a transposed, read-only view of the same data. If they disagree, the CSV wins. Column types, units, blank-vs-zero semantics, and shared defaults are defined in the [Projectile Spec data dictionary](Projectile%E2%80%90Spec#7-csv-data-dictionary).
 
 A blank cell (shown as —) means the field is not applicable to that unit's attack type, unless the field defines a shared default.
 
