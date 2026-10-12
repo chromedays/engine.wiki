@@ -28,7 +28,7 @@ Initial state: `v0 = launch_direction * initial_speed_mps`. If guidance is inact
 
 ### 1.3 Integration
 
-**[open]** Simulation timestep is undefined (decision [D-01](Implementation-Decisions#d-01-simulation-timestep-open)). The equations above are specified at the integration-step level; an implementation MUST select a fixed timestep (or fixed-substep) and document it.
+**[open]** Simulation timestep is undefined (decision [D-01](Implementation%E2%80%90Decisions#d-01-simulation-timestep-open)). The equations above are specified at the integration-step level; an implementation MUST select a fixed timestep (or fixed-substep) and document it.
 
 Reference accuracy: with a fixed `dt`, projectile displacement error over one step is O(dt²). A swept-arc test for high-speed shots (U08, 400 m/s) needs the swept length `v * dt` included in the collision query.
 
@@ -118,7 +118,7 @@ arc_length(u) = ∫₀ᵘ |C'(t)| dt
 u(t+dt)      = arc_length⁻¹(arc_length(u) + speed * dt)
 ```
 
-The specification does not mandate a method or table size; an implementation MUST document its choice and expected error. **[open]** Accuracy bound is left to the implementation (decision [D-11](Implementation-Decisions#d-11-arc-length-lut-accuracy-open)).
+The specification does not mandate a method or table size; an implementation MUST document its choice and expected error. **[open]** Accuracy bound is left to the implementation (decision [D-11](Implementation%E2%80%90Decisions#d-11-arc-length-lut-accuracy-open)).
 
 ### 3.2 Bounded path length
 
@@ -137,7 +137,7 @@ Verification of expiry headroom:
 
 ## 4. Collision
 
-**[open]** Model hitboxes are undefined (decision [D-06](Implementation-Decisions#d-06-collision-geometry-and-hitboxes-open--implementation-blocker)). Collision is specified as an **interface**, not a concrete geometry:
+**[open]** Model hitboxes are undefined (decision [D-06](Implementation%E2%80%90Decisions#d-06-collision-geometry-and-hitboxes-open--implementation-blocker)). Collision is specified as an **interface**, not a concrete geometry:
 
 ```text
 query_collision(start: Vector3, end: Vector3, radius: float, layer: Layer) -> hit | miss
@@ -148,10 +148,10 @@ An implementation MUST satisfy:
 - The query is a **swept segment/sphere query**: it returns the first hit along the swept path `start → end` (not endpoint-only overlap). This is mandatory for U08 (400 m/s) and for arcs.
 - Hits are reported for enemy-team models only; friendly models do not collide with the projectile.
 - The `radius` is `collision_radius_m` (the projectile's own collision radius). Target-side dimensions are unspecified until hitboxes are decided.
-- **[proposed]** The direct target is always included in the detonation set (see [Combat Rules §7](Combat-Rules#7-splash)) — collision does not need to be reported separately from the splash filter.
+- **[proposed]** The direct target is always included in the detonation set (see [Combat Rules §7](Combat%E2%80%90Rules#7-splash)) — collision does not need to be reported separately from the splash filter.
 - Melee attacks bypass this interface entirely (no projectile spawns).
 
-**[open]** Exact hit geometry (sphere vs sphere vs capsule) is not mandated here; see decision [D-06](Implementation-Decisions#d-06-collision-geometry-and-hitboxes-open--implementation-blocker). The swept-segment requirement above constrains correctness, not implementation choice.
+**[open]** Exact hit geometry (sphere vs sphere vs capsule) is not mandated here; see decision [D-06](Implementation%E2%80%90Decisions#d-06-collision-geometry-and-hitboxes-open--implementation-blocker). The swept-segment requirement above constrains correctness, not implementation choice.
 
 ## 5. Expiry and detonation
 
@@ -184,7 +184,7 @@ permitted_dt = min(
 
 - For arcs, the query follows curve segments consistent with the documented approximation error; it MUST NOT be a single chord across an arbitrarily large step.
 - A collision that would occur beyond the boundary is not awarded; the projectile expires.
-- Events with different times are resolved chronologically. When a collision time and an expiry-boundary time are **equal**, the tie is **[open]** (decision [D-16](Implementation-Decisions#d-16-equal-collision-and-expiry-event-times-open)).
+- Events with different times are resolved chronologically. When a collision time and an expiry-boundary time are **equal**, the tie is **[open]** (decision [D-16](Implementation%E2%80%90Decisions#d-16-equal-collision-and-expiry-event-times-open)).
 
 ### 5.2 Detonation rule (siege arcs)
 
@@ -195,7 +195,7 @@ For `trajectory_mode = ScriptedArc`:
 
 ### 5.3 Straight-shot collision resolution *(proposed)*
 
-For `trajectory_mode = Straight`: on the first valid collision, resolve **one detonation victim set** per [Combat Rules §7](Combat-Rules#7-splash) (a single model if `splash_radius = 0`; the splash-filtered set if `splash_radius > 0`), then **remove the projectile**. `piercing_count = 0` for every unit, so a projectile never continues past its first hit. If no collision occurs before expiry, the projectile is removed with no damage event.
+For `trajectory_mode = Straight`: on the first valid collision, resolve **one detonation victim set** per [Combat Rules §7](Combat%E2%80%90Rules#7-splash) (a single model if `splash_radius = 0`; the splash-filtered set if `splash_radius > 0`), then **remove the projectile**. `piercing_count = 0` for every unit, so a projectile never continues past its first hit. If no collision occurs before expiry, the projectile is removed with no damage event.
 
 ## 6. Per-unit summary table
 
@@ -261,7 +261,7 @@ target_loss_behavior: ContinueStraight
 | `roles` | string | Comma-separated tags; metadata only |
 | `unit_layer` | enum | `Ground` or `Air`; the layer the unit occupies |
 | `target_layer` | enum | `Ground`, `Air`, or `Both`; layers the weapon can hit |
-| `footprint_w`, `footprint_d` | integer | Placement grid cells; see [Deployment and Placement](Deployment-and-Placement) |
+| `footprint_w`, `footprint_d` | integer | Placement grid cells; see [Deployment and Placement](Deployment%E2%80%90and%E2%80%90Placement) |
 | `hp` | integer | Health per model, in damage units |
 | `armor` | integer | Flat damage subtracted per hit, in damage units |
 | `shield_hp` | integer or blank | Extra health depleted before HP; blank means no shield |
