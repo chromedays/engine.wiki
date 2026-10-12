@@ -4,18 +4,18 @@ Requirements labeled *(proposed)* are not part of the original design and requir
 
 | Document | Scope |
 |---|---|
-| [Combat Rules](Combat-Rules) | Target selection, movement, attack cadence, damage pipeline, splash |
-| [Deployment and Placement](Deployment-and-Placement) | Grid coordinates, footprints, rotation, placement validation |
-| [Projectile Spec](Projectile-Spec) | Movement equations, guidance, arcs, collision interface, expiry |
-| [Implementation Decisions](Implementation-Decisions) | Unresolved technical decisions and their implementation impact |
+| [Combat Rules](Combat%E2%80%90Rules) | Target selection, movement, attack cadence, damage pipeline, splash |
+| [Deployment and Placement](Deployment%E2%80%90and%E2%80%90Placement) | Grid coordinates, footprints, rotation, placement validation |
+| [Projectile Spec](Projectile%E2%80%90Spec) | Movement equations, guidance, arcs, collision interface, expiry |
+| [Implementation Decisions](Implementation%E2%80%90Decisions) | Unresolved technical decisions and their implementation impact |
 
 ## System overview
 
-Round-based strategy autobattler. Players purchase units during a deployment phase; combat then runs autonomously to completion. All per-unit authored values live in [Unit Stats](Unit-Stats). This document defines the runtime object model, the configuration contract, and the unit state machine. It does not prescribe an engine, tick rate, or threading model.
+Round-based strategy autobattler. Players purchase units during a deployment phase; combat then runs autonomously to completion. All per-unit authored values live in [Unit Stats](Unit%E2%80%90Stats). This document defines the runtime object model, the configuration contract, and the unit state machine. It does not prescribe an engine, tick rate, or threading model.
 
 **Known invariants (from the current CSV):**
 
-- No aiming randomness is configured: `launch_spread_deg = 0` and `aim_point_scatter_m = 0` for every unit. This does **not** guarantee deterministic combat — see [Implementation Decisions](Implementation-Decisions).
+- No aiming randomness is configured: `launch_spread_deg = 0` and `aim_point_scatter_m = 0` for every unit. This does **not** guarantee deterministic combat — see [Implementation Decisions](Implementation%E2%80%90Decisions).
 - Exactly one unit (`U06 Interceptor`) uses `GuidedProjectile`; one (`U01 Scout Swarm`) uses `Melee`; the remaining eight use `UnguidedProjectile`.
 
 ## Entity model
@@ -47,7 +47,7 @@ AttackCooldownRemaining
 
 ## Configuration contract
 
-The CSV is the sole authoritative source for per-unit values. Column types, enums, units, blank-vs-zero semantics, and per-field defaults are specified in the [Projectile Spec data dictionary](Projectile-Spec#7-csv-data-dictionary). This section defines load-time behavior.
+The CSV is the sole authoritative source for per-unit values. Column types, enums, units, blank-vs-zero semantics, and per-field defaults are specified in the [Projectile Spec data dictionary](Projectile%E2%80%90Spec#7-csv-data-dictionary). This section defines load-time behavior.
 
 ### Load-time validation *(proposed)*
 
@@ -66,7 +66,7 @@ An implementation MUST treat the following as **load errors** (fail fast; do not
 
 ### Blank versus zero
 
-- A blank cell means "field not applicable to this attack type," **unless the field defines a shared default** — the single convention specified in the [Projectile Spec data dictionary](Projectile-Spec#7-csv-data-dictionary) applies throughout this document set.
+- A blank cell means "field not applicable to this attack type," **unless the field defines a shared default** — the single convention specified in the [Projectile Spec data dictionary](Projectile%E2%80%90Spec#7-csv-data-dictionary) applies throughout this document set.
 - Zero means "the field is authored and equals zero" (e.g., `forward_acceleration_mps2 = 0` on a constant-speed shot; `armor = 0` on an unarmored unit).
 - Blank `shield_hp` means no shield. `shield_hp = 0` is equivalent in effect but is not the authored form.
 
@@ -97,7 +97,7 @@ Seeking ------(target enters range)--> Attacking <---+
 ModelDestroyed   (squad destroyed only when every model reaches this state)
 ```
 
-**Transition rules (normative, from the baseline targeting rules in [Combat Rules](Combat-Rules)):**
+**Transition rules (normative, from the baseline targeting rules in [Combat Rules](Combat%E2%80%90Rules)):**
 
 | From | Event | To | Action |
 |---|---|---|---|
@@ -109,7 +109,7 @@ ModelDestroyed   (squad destroyed only when every model reaches this state)
 | `Attacking` | Target moves out of `range` (still alive) | `Seeking` | Release target; resume movement toward it |
 | any | This model's HP reaches 0 | `ModelDestroyed` | Remove model; squad persists while other models live |
 
-**Unspecified** (recorded in [Implementation Decisions](Implementation-Decisions), not silently defaulted):
+**Unspecified** (recorded in [Implementation Decisions](Implementation%E2%80%90Decisions), not silently defaulted):
 
 - Tick rate and mandatory tick ordering.
 - First-attack timing after target acquisition (immediate or after one full `attack_interval`?).
@@ -119,7 +119,7 @@ ModelDestroyed   (squad destroyed only when every model reaches this state)
 
 ## Per-tick order of operations *(proposed reference)*
 
-Scheduling (tick rate, ordering, simultaneity) is unresolved (decision [D-01](Implementation-Decisions#d-01-simulation-timestep-open)); the sequence below is a **reference algorithm**, not a mandated global order. An implementation MUST document any deviation in [Implementation Decisions](Implementation-Decisions).
+Scheduling (tick rate, ordering, simultaneity) is unresolved (decision [D-01](Implementation%E2%80%90Decisions#d-01-simulation-timestep-open)); the sequence below is a **reference algorithm**, not a mandated global order. An implementation MUST document any deviation in [Implementation Decisions](Implementation%E2%80%90Decisions).
 
 ```text
 for each ModelInstance in deterministic iteration order:
