@@ -3,7 +3,7 @@ Each rule carries a provenance tag:
 - **[baseline]** from the original design.
 - **[carried-forward proposal]** an older proposal; not yet approved.
 - **[proposed]** a newer proposal; not yet approved.
-- **[open]** unresolved; see [Implementation Decisions](Implementation-Decisions).
+- **[open]** unresolved; see [Implementation Decisions](Implementation%E2%80%90Decisions).
 
 Units: distance in meters, time in seconds, damage and health in damage units (integers in the current CSV).
 
@@ -21,15 +21,15 @@ is_valid_target(attacker, candidate):
 - **[baseline]** A weapon MUST NOT damage a target in a layer it does not declare.
 - **[baseline]** `Both` treats Ground and Air targets equally. Layer is not a selection priority.
 - **[baseline]** `Anti-Air` in `roles` is metadata and does not alter selection.
-- **[proposed]** Splash and direct damage affect enemy-team models only (friendly fire is not modeled). See decision [D-09](Implementation-Decisions#d-09-friendly-fire-proposed).
+- **[proposed]** Splash and direct damage affect enemy-team models only (friendly fire is not modeled). See decision [D-09](Implementation%E2%80%90Decisions#d-09-friendly-fire-proposed).
 
 ## 2. Target selection
 
 - **[baseline]** A model attacks the nearest valid target within `range`.
 - **[baseline]** When its target dies or becomes invalid, the model selects a new nearest valid target.
 - **[baseline]** If no valid target is within range, the model moves toward the nearest valid target.
-- **[proposed]** Distance is 3D Euclidean distance between model centers. Hitbox-edge distance is not used because model dimensions are undefined (decision [D-06](Implementation-Decisions#d-06-collision-geometry-and-hitboxes-open--implementation-blocker)).
-- **[open]** Tie-breaking when two candidates are equidistant (decision [D-03](Implementation-Decisions#d-03-equal-distance-target-tie-breaking-open)). A stable runtime instance identifier is required to break ties between models of the same unit; `unit_id` alone is not unique per model.
+- **[proposed]** Distance is 3D Euclidean distance between model centers. Hitbox-edge distance is not used because model dimensions are undefined (decision [D-06](Implementation%E2%80%90Decisions#d-06-collision-geometry-and-hitboxes-open--implementation-blocker)).
+- **[open]** Tie-breaking when two candidates are equidistant (decision [D-03](Implementation%E2%80%90Decisions#d-03-equal-distance-target-tie-breaking-open)). A stable runtime instance identifier is required to break ties between models of the same unit; `unit_id` alone is not unique per model.
 
 The search finds the nearest valid enemy **regardless of distance**; the `range` comparison then decides whether to attack that enemy or move toward it. These are two separate steps:
 
@@ -59,7 +59,7 @@ Callers lock or move toward `result.model` and compare `result.distance_m`. This
 - **[baseline]** Units move toward a valid target if none is in range.
 - **[baseline]** Ranged units MUST stop moving when a valid target is within `range`.
 - **[baseline]** `U01 Scout Swarm` (`attack_type = Melee`) has `range = 6` and applies damage when a target is within that range; the range value is the trigger. No separate contact test is added.
-- **[open]** Pathing and inter-model collision avoidance during movement are undefined (decision [D-19](Implementation-Decisions#d-19-pathing-and-inter-model-collision-avoidance-open)). Air-unit altitude is undefined (decision [D-08](Implementation-Decisions#d-08-air-altitude-open--implementation-blocker)).
+- **[open]** Pathing and inter-model collision avoidance during movement are undefined (decision [D-19](Implementation%E2%80%90Decisions#d-19-pathing-and-inter-model-collision-avoidance-open)). Air-unit altitude is undefined (decision [D-08](Implementation%E2%80%90Decisions#d-08-air-altitude-open--implementation-blocker)).
 
 Move speed is `move_speed` in m/s. Movement integration is implementation-defined.
 
@@ -71,7 +71,7 @@ attacks_per_s   = 1 / attack_interval
 ```
 
 - **[baseline]** Attack rate is controlled solely by `attack_interval`; there is no separate attack-speed stat.
-- **[open]** Timing of the first attack after target acquisition, and cooldown behavior on target change (decisions [D-02](Implementation-Decisions#d-02-first-attack-timing-open), [D-04](Implementation-Decisions#d-04-cooldown-behavior-on-target-change-open)).
+- **[open]** Timing of the first attack after target acquisition, and cooldown behavior on target change (decisions [D-02](Implementation%E2%80%90Decisions#d-02-first-attack-timing-open), [D-04](Implementation%E2%80%90Decisions#d-04-cooldown-behavior-on-target-change-open)).
 
 Diagnostic DPS (not an authored value, not stored in the CSV):
 
@@ -114,8 +114,8 @@ apply_damage(model, raw):                    # raw: damage before mitigation, in
 
 - **[baseline]** Armor subtracts a flat amount per hit; a hit that reaches HP deals at least 1 damage.
 - **[baseline]** The minimum-one rule applies to damage per hit, never to remaining health.
-- **[proposed]** Shield HP is depleted before HP. Armor applies only to the overflow that reaches HP, and only once. The original design did not define shield/armor interaction (decision [D-05](Implementation-Decisions#d-05-shield--armor-interaction-proposed)).
-- **[open]** Shield regeneration is undefined; implementations MUST NOT regenerate shields until specified (decision [D-10](Implementation-Decisions#d-10-shield-regeneration-open)).
+- **[proposed]** Shield HP is depleted before HP. Armor applies only to the overflow that reaches HP, and only once. The original design did not define shield/armor interaction (decision [D-05](Implementation%E2%80%90Decisions#d-05-shield--armor-interaction-proposed)).
+- **[open]** Shield regeneration is undefined; implementations MUST NOT regenerate shields until specified (decision [D-10](Implementation%E2%80%90Decisions#d-10-shield-regeneration-open)).
 - Numeric type: all CSV damage and HP values are integers; the pipeline above is integer arithmetic. Implementations MUST NOT introduce fractional damage without updating this document.
 
 ## 7. Splash
@@ -136,7 +136,7 @@ detonate(projectile, impact_point, direct_target_or_null):
 - **[proposed]** Falloff is flat: every victim takes full `damage`, outside the radius takes none.
 - **[proposed]** A model that is both the direct hit and within the radius receives `apply_damage` **exactly once** per detonation. Direct damage and splash damage do not stack.
 - **[baseline]** Splash only affects layers the weapon can target. A `Ground`-only explosion MUST NOT damage Air models.
-- **[open]** Distance from impact point to a model is measured to its center because hitboxes are undefined ([D-06](Implementation-Decisions#d-06-collision-geometry-and-hitboxes-open--implementation-blocker)).
+- **[open]** Distance from impact point to a model is measured to its center because hitboxes are undefined ([D-06](Implementation%E2%80%90Decisions#d-06-collision-geometry-and-hitboxes-open--implementation-blocker)).
 
 ## 8. Test cases
 
