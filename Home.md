@@ -1,17 +1,17 @@
-Technical specification set for a round-based strategy autobattler. Players purchase units during a deployment phase; combat then runs autonomously to completion.
+라운드제 전략 오토배틀러의 기술 사양 모음이다. 플레이어는 배치 단계에서 분대를 놓는다. 그 뒤 전투는 한쪽이 전멸하거나 시간이 다 될 때까지 자동으로 진행되고, 다음 라운드에는 군대 전체가 온전한 상태로 돌아온다.
 
-## Documents
+## 문서
 
-| Page | Scope |
+| 페이지 | 범위 |
 |---|---|
-| [Unit Design Document](Unit-Design-Document) | Data model, entity contracts, unit lifecycle, configuration validation. **Start here.** |
-| [Combat Rules](Combat%E2%80%90Rules) | Target selection, movement, attack cadence, volleys, damage pipeline, splash, test cases |
-| [Projectile Spec](Projectile%E2%80%90Spec) | Movement equations, guidance, scripted arcs, collision interface, expiry, CSV data dictionary |
-| [Deployment and Placement](Deployment%E2%80%90and%E2%80%90Placement) | Grid model, footprints, rotation, occupancy, spawn assignment |
-| [Implementation Decisions](Implementation%E2%80%90Decisions) | Unresolved technical decisions (D-01 to D-19) and their implementation impact |
-| [Unit Stats](Unit%E2%80%90Stats) | Authoritative per-unit values (`unit_stats.csv`) |
+| [유닛 설계 문서](Unit-Design-Document) | 데이터 모델, 엔티티 계약, 유닛 생명주기, 틱별 처리 순서, 설정 검증. **여기서 시작한다.** |
+| [전투 규칙](Combat%E2%80%90Rules) | 대상 선택, 이동, 공격 주기, 일제 사격, 피해 파이프라인, 범위 피해, 라운드 종료와 점수, 테스트 케이스 |
+| [투사체 사양](Projectile%E2%80%90Spec) | 이동 방정식, 유도, 스크립트 궤적, 충돌, 소멸, CSV 데이터 사전 |
+| [배치와 위치 지정](Deployment%E2%80%90and%E2%80%90Placement) | 전장 구성, 격자 모델, footprint, 회전, 점유, 생성 위치, 라운드 간 유지 |
+| [구현 결정](Implementation%E2%80%90Decisions) | 결정 기록(D-01~D-24), 근거, 현재 빌드에 미치는 영향 |
+| [유닛 수치](Unit%E2%80%90Stats) | 유닛별 기준 값(`unit_stats.csv`) |
 
-## Conventions
+## 규칙
 
-- Provenance tags: **[baseline]** from the original design; **[carried-forward proposal]** an older proposal, not yet approved; **[proposed]** a newer proposal, not yet approved; **[open]** unresolved (see [Implementation Decisions](Implementation%E2%80%90Decisions)).
-- Units: distance in meters, time in seconds, damage and health in integer damage units.
+- 출처 태그: **[기본]**은 원래 설계, **[결정]**은 [구현 결정](Implementation%E2%80%90Decisions)에서 정한 것(2026-10-15), **[제안]**은 아직 승인되지 않은 제안, **[미결]**은 정해지지 않은 것이다. 지금 **[제안]**이나 **[미결]** 태그가 붙은 규칙은 없다.
+- 단위: 거리는 미터, 시간은 초, 피해와 체력은 정수 피해 단위.
