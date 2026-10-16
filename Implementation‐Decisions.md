@@ -1,73 +1,358 @@
-Every item below is unresolved. Each carries an ID referenced from the other specifications. Recommended defaults are labeled where present; they are not approved requirements.
+이 사양 모음의 결정 기록이다. 2026-10-15 기준으로 모든 항목이 **결정**되었다. 다른 페이지는 이 ID로 참조하고, 결정에서 나온 규칙에는 **[결정]** 태그가 붙는다. 항목마다 결정, 근거, 바뀌는 절, 그리고 현재 빌드(엔진 저장소의 `autobattler/`)가 다르게 동작하는 경우 빌드에서 바꿔야 할 점을 적는다. D-15는 쓰지 않는다.
 
-## D-01 Simulation timestep *(open)*
+**이 사양 모음의 범위 밖:** 매치 단위 시스템. 플레이어 HP, 공급 수입, 라운드 수 제한, 유닛 레벨과 업그레이드, 테크, 증원 카드, 측면 배치, 지휘 구조물이 여기에 든다. [D-24](#d-24-라운드-종료와-점수)는 한 라운드가 내는 점수를 정한다. 그 점수가 매치 전체에 어떻게 반영되는지는 다른 곳에서 정한다.
 
-**Impact:** the integration-error and swept-collision requirements in [Projectile Spec §1](Projectile%E2%80%90Spec#1-movement-equations) and [§4](Projectile%E2%80%90Spec#4-collision). **Reference default:** fixed 60 Hz tick with fixed substeps for projectiles moving more than one hitbox per tick. Floating-point tests need a tolerance tied to this choice; there is no universal tolerance.
+## 요약
 
-## D-02 First-attack timing *(open)*
+| ID | 주제 | 결정 |
+|---|---|---|
+| D-01 | 타임스텝 | 30 Hz 고정 틱, 하위 스텝 없음 |
+| D-02 | 첫 공격 | 매 라운드 무기가 발사 가능한 상태로 시작 |
+| D-03 | 동률 | 생성 슬롯 번호가 작은 쪽 |
+| D-04 | 대상이 바뀔 때의 쿨다운 | 계속 흐름. 발사할 때만 초기화 |
+| D-05 | 실드와 방어력 | 실드는 공격을 통째로 흡수. 넘침 없음. 실드 피격에는 방어력 미적용 |
+| D-06 | 히트박스 | `radius_m`, `height_m`로 정하는 세로 원기둥 |
+| D-07 | 생성 배치 | footprint 비율에 맞춘 정사각형에 가까운 격자. 간격 ≥ 2 × `radius_m` |
+| D-08 | 공중 고도 | `altitude_m` 열. 공중 유닛 둘 다 10 m |
+| D-09 | 아군 피해 | 없음 |
+| D-10 | 실드 회복 | 라운드 중 없음. 매 라운드 시작 때 가득 참 |
+| D-11 | 호 길이 표 | 64구간 Simpson 표, 선형 역변환, 끝점 맞춤 |
+| D-12 | 결정론 | 같은 빌드, 플랫폼, 배치, 시드면 같은 라운드 |
+| D-13 | 근접 | 무기가 발사할 때 사거리 검사. 트리거 볼륨 없음 |
+| D-14 | 궤적 기폭 | 끝점 도착 때만 |
+| D-16 | 같은 시각의 사건 | 명중이 이김 |
+| D-17 | 칸과 전장 크기 | 2 m 칸, 32 × 68 전장, 중립 지대 40행 |
+| D-18 | footprint 유지 | 배치는 매치 내내 유지. 이전 라운드의 분대는 고정 |
+| D-19 | 이동 | 곧장 다가감. 분리 무게는 `radius_m²` |
+| D-20 | 대상 유지 | 교전 중인 대상은 고정. 교전 전에는 0.25초마다 다시 고름 |
+| D-21 | 사거리와 정지 | 지면 평면 거리. 사거리 100%에서 교전, 90%까지 접근 |
+| D-22 | 직사 명중 | 탄은 매 틱 다시 조준하고, 자기 대상만 맞히며, 대상이 죽으면 버려짐 |
+| D-23 | 방어력 | 고정 감소, 명중당 최소 1(기본 규칙 유지) |
+| D-24 | 라운드 종료와 점수 | 90초 제한. 살아남은 모델마다 `floor(cost / squad_size)` 점 |
 
-**Impact:** does the first attack after target acquisition fire immediately or after one full `attack_interval`? The acceptance sequences in [Combat Rules §8.4](Combat%E2%80%90Rules#84-railgun-vs-shield-guard-sequence-proposed-shield-rule) assume the attacker's existing cadence and are unaffected by this choice. Must be fixed before any time-to-kill measurement.
+## D-01 시뮬레이션 타임스텝
 
-## D-03 Equal-distance target tie-breaking *(open)*
+**상태:** 결정 (2026-10-15)
 
-**Impact:** the `find_nearest_valid_enemy` loop in [Combat Rules §2](Combat%E2%80%90Rules#2-target-selection). When two candidates have equal distance the choice is unspecified; any deterministic rule satisfies the spec. A random tie-break MUST NOT be used while determinism is being evaluated. Note that `unit_id` alone cannot break ties between multiple models of the same unit; a runtime instance identifier is required.
+**결정:** 30 Hz 고정 틱(`dt = 1/30 s`), 하위 스텝은 없다. 타이머는 `dt`씩 줄어들므로, 간격은 그 시간과 같거나 처음 넘는 틱에 끝난다(0.65초 → 20틱). 구현은 타이머를 `ceil(초 × 30)`의 정수 틱으로 세는 것이 좋다. 이때 정확한 배수가 올림되지 않도록 작은 허용 오차를 둔다(1.5초 → 45틱).
 
-## D-04 Cooldown behavior on target change *(open)*
+**근거:** 직사탄은 자기 대상에 대해 스윕 선분으로 검사하므로([D-22](#d-22-직사-명중-판정)) 빠른 탄도 대상을 뚫고 지나가지 않는다. 스크립트 궤적은 끝점에서만 기폭하므로([D-14](#d-14-스크립트-궤적의-충돌-규칙)) 틱보다 잘게 충돌을 샘플링할 필요가 없다. 위치 테스트는 1 cm 안에서 비교하고, 시간 테스트는 정수 틱으로 비교한다.
 
-**Impact:** when a target dies mid-cadence and a new target is selected, does the model's attack cooldown reset to `attack_interval`, or continue from the last attack? Affects effective DPS of multi-target fights.
+**바뀌는 절:** [투사체 사양 §1.3](Projectile%E2%80%90Spec#13-적분), [유닛 설계 문서의 틱별 처리 순서](Unit-Design-Document#틱별-처리-순서).
 
-## D-05 Shield / armor interaction *(proposed)*
+**현재 빌드:** 이미 30 Hz 고정 틱이다. 바꿀 것 없음.
 
-**Current proposed default:** shield absorbs raw damage first; armor applies once, only to the portion that reaches HP ([Combat Rules §6](Combat%E2%80%90Rules#6-damage-pipeline)). Not part of the original design; requires approval before becoming normative. Worked test cases are in [§8.3](Combat%E2%80%90Rules#83-shield-cases-proposed-rule--model-shield-500-hp-2000-armor-20).
+## D-02 첫 공격 시점
 
-## D-06 Collision geometry and hitboxes *(open — implementation blocker)*
+**상태:** 결정 (2026-10-15)
 
-**Impact:** the collision interface in [Projectile Spec §4](Projectile%E2%80%90Spec#4-collision) requires a swept segment/sphere query, but model hitboxes are undefined so the exact geometry (sphere vs capsule vs box) is not mandated. Also affects the splash distance test ([Combat Rules §7](Combat%E2%80%90Rules#7-splash)): center-point distance is the placeholder.
+**결정:** 라운드가 시작될 때 모든 모델의 공격 쿨다운은 0이다. 그래서 모델은 대상과 교전하는 첫 틱에 발사한다.
 
-## D-07 Squad spawn spacing *(open — implementation blocker)*
+**근거:** 장거리 유닛이 전투를 여는 것은 의도한 것이다. 전장 구성([D-17](#d-17-배치-칸-크기와-전장-크기)) 덕분에 시작할 때 적에게 닿는 유닛은 공성 유닛뿐이다.
 
-**Impact:** the `spawn_points` function in [Deployment and Placement §5](Deployment%E2%80%90and%E2%80%90Placement#5-spawn-assignment) requires a `spacing_spec` that is not defined. Blocks deterministic squad layouts.
+**바뀌는 절:** [전투 규칙 §4](Combat%E2%80%90Rules#4-공격-주기).
 
-## D-08 Air altitude *(open — implementation blocker)*
+**현재 빌드:** 이미 쿨다운이 0에서 시작한다. 바꿀 것 없음.
 
-**Impact:** U06 Interceptor and U09 Sky Bomber occupy an `Air` layer but no flight altitude is authored. Blocks arc validation from a real 3D launch point and blocks the Sky Bomber's arc-length verification.
+## D-03 같은 거리 대상의 동률 처리
 
-## D-09 Friendly fire *(proposed)*
+**상태:** 결정 (2026-10-15)
 
-**Impact:** the current damage and splash specifications assume enemy-team-only models. Confirm this is intentional.
+**결정:** 거리가 같은 후보 중에서는 생성 슬롯 번호가 작은 쪽이 이긴다. 슬롯은 라운드가 시작될 때 배정한다. 먼저 플레이어 분대를 footprint 원점 순서(행, 그다음 열)로, 그다음 상대 분대를 같은 순서로 배정한다. 분대 안에서는 모델이 배치 순서([배치와 위치 지정 §5](Deployment%E2%80%90and%E2%80%90Placement#5-생성-위치-배정))대로 슬롯을 받는다. 시뮬레이션의 모든 모델 단위 반복은 슬롯 순서로 돈다.
 
-## D-10 Shield regeneration *(open)*
+**근거:** 결정론적이고 비용이 들지 않는다. `unit_id`만으로는 같은 분대의 모델들을 구별할 수 없다.
 
-**Impact:** [Combat Rules §6](Combat%E2%80%90Rules#6-damage-pipeline) states shields do not regenerate. Whether Shield HP regenerates between combat rounds is undefined. No implementation should add regeneration until specified.
+**바뀌는 절:** [전투 규칙 §2](Combat%E2%80%90Rules#2-대상-선택).
 
-## D-11 Arc-length LUT accuracy *(open)*
+**현재 빌드:** 이미 슬롯 번호가 작은 쪽을 고른다. 바꿀 것 없음.
 
-**Impact:** [Projectile Spec §3.1](Projectile%E2%80%90Spec#31-arc-length-advancement) requires a numerically integrated arc-length lookup; the table size and interpolation tolerance are implementation choices. A conformant implementation MUST document the choice and its expected error.
+## D-04 대상이 바뀔 때의 쿨다운
 
-## D-12 Determinism *(proposed)*
+**상태:** 결정 (2026-10-15)
 
-**Impact:** zero configured aiming randomness does **not** imply deterministic combat. Ordering ([Unit Design Document](Unit-Design-Document) per-tick order of operations), tie-breaking ([D-03](#d-03-equal-distance-target-tie-breaking-open)), timestep ([D-01](#d-01-simulation-timestep-open)), physics query ordering ([D-06](#d-06-collision-geometry-and-hitboxes-open--implementation-blocker)), and floating-point behavior all affect reproducibility. If bit-exact replays are a requirement, it must be stated explicitly and this decision closed.
+**결정:** 쿨다운은 대상이 바뀌어도, 모델이 움직이는 동안에도, 대상이 없을 때도 계속 흐른다. 모델이 발사할 때만 `attack_interval`로 초기화된다.
 
-## D-13 Melee damage delivery *(open)*
+**근거:** 대상을 다시 골라도 DPS 손해가 없고, 대상이 사거리를 들락날락해도 공격자의 발사를 막지 못한다.
 
-**Impact:** U01 Scout Swarm spawns no projectile and applies damage when a target is within its 6 m `range`. The physical mechanism (distance check each tick, contact trigger volume, or other) is an implementation choice; the 6 m trigger is normative.
+**바뀌는 절:** [전투 규칙 §4](Combat%E2%80%90Rules#4-공격-주기).
 
-## D-14 Scripted-arc collision semantics *(proposed, playtest-pending)*
+**현재 빌드:** 이미 이렇게 동작한다. 바꿀 것 없음.
 
-**Impact:** the current rule is detonation on the first valid collision or endpoint arrival, whichever occurs first ([Projectile Spec §5.1](Projectile%E2%80%90Spec#51-within-step-expiry-boundary-proposed)). Testing should confirm mid-flight collision does not make siege units too reliable against moving targets; the fallback is endpoint-arrival-only detonation.
+## D-05 실드와 방어력의 상호작용
 
-## D-16 Equal collision and expiry event times *(open)*
+**상태:** 결정 (2026-10-15)
 
-**Impact:** [Projectile Spec §5.1](Projectile%E2%80%90Spec#51-within-step-expiry-boundary-proposed) bounds advancement by the earliest expiry boundary and resolves events with different times chronologically, but does not define the outcome when a collision time and an expiry-boundary time are **equal**. An implementation MUST document its tie rule (for example: collision wins if the hit time is <= the expiry time).
+**결정:** 실드 HP가 0보다 큰 모델이 맞은 공격은 실드가 통째로 흡수한다: `shield = max(0, shield − raw)`. 남는 피해는 버려지고, 그 공격에는 방어력을 적용하지 않는다. 실드가 남지 않은 모델이 맞은 공격은 방어력을 거쳐 HP로 간다([D-23](#d-23-방어력-공식)).
 
-## D-17 Placement cell size *(open — implementation blocker)*
+**근거:** 실드는 아무리 큰 공격이라도 최소 한 번은 통째로 막는다. 그래서 큰 단발 공격의 카운터가 되고(Railgun 한 발은 Shield Guard의 실드 HP 500만 벗겨 낸다), 작은 공격 여러 번에는 약하다. 한 공격에 실드와 방어력이 겹쳐 적용되는 일은 없다.
 
-**Impact:** [Deployment and Placement §1](Deployment%E2%80%90and%E2%80%90Placement#1-grid-model) takes `CellSize` as an explicit input because no value is authored. Blocks all grid-to-world conversions and range validation in cells.
+**바뀌는 절:** [전투 규칙 §6](Combat%E2%80%90Rules#6-피해-파이프라인), 테스트 [§9.3](Combat%E2%80%90Rules#93-실드-케이스)와 [§9.4](Combat%E2%80%90Rules#94-railgun-대-shield-guard-연속-명중).
 
-## D-18 Grid release timing *(proposed)*
+**현재 빌드:** 빌드의 실드는 이웃까지 감싸는 구체이고, 남는 피해가 다음 유닛으로 이어진다. 넘침이 없는 모델별 실드 HP로 바꾼다.
 
-**Impact:** [Deployment and Placement §5](Deployment%E2%80%90and%E2%80%90Placement#5-spawn-assignment) proposes that footprints stay reserved until combat begins rather than being released at spawn, to prevent overlapping purchases during the deployment phase. Requires approval.
+## D-06 충돌 형상과 히트박스
 
-## D-19 Pathing and inter-model collision avoidance *(open)*
+**상태:** 결정 (2026-10-15)
 
-**Impact:** [Combat Rules §3](Combat%E2%80%90Rules#3-movement) does not define pathfinding or how models avoid intersecting each other while moving. Any implementation choice affects melee-range attainment and formation behavior.
+**결정:** 모든 모델의 히트박스는 반지름 `radius_m`, 높이 `height_m`인 세로 원기둥이다. 지상 모델은 지면에 서고, 공중 모델은 `altitude_m`에서 시작한다([D-08](#d-08-공중-고도)). 직사탄은 반지름 `collision_radius_m`인 구를 스윕해 자기 대상의 원기둥과 검사한다([D-22](#d-22-직사-명중-판정)). 범위 피해는 착탄점에서 각 원기둥의 가장 가까운 점까지의 3D 거리로 잰다. 새 열은 [유닛 수치](Unit%E2%80%90Stats)에 적는다.
+
+**근거:** 큰 유닛은 중심이 아니라 가장자리에서 맞는다. 스윕 검사 덕분에 400 m/s 탄도 대상을 뚫고 지나가지 않는다.
+
+**바뀌는 절:** [투사체 사양 §4](Projectile%E2%80%90Spec#4-충돌)와 [§7](Projectile%E2%80%90Spec#7-csv-데이터-사전), [전투 규칙 §7](Combat%E2%80%90Rules#7-범위-피해), [유닛 설계 문서의 로드 시 검증](Unit-Design-Document#로드-시-검증).
+
+**현재 빌드:** 이미 원기둥을 쓴다. 반지름과 높이를 새 열에서 읽는다.
+
+## D-07 분대 생성 간격
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 모델은 회전한 뒤의 footprint 비율에 맞춘, 정사각형에 가까운 격자로 선다:
+
+```text
+W, D    = 회전한 뒤의 footprint 크기(미터, 칸 수 × CellSize)
+columns = ceil(sqrt(squad_size × W / D)), [1, squad_size]로 제한
+rows    = ceil(squad_size / columns)
+spacing = min(W / columns, D / rows)
+```
+
+모델마다 자기 몫의 가운데에 서고, 다 차지 않은 마지막 행은 가운데로 모은다. 어느 방향으로든 `spacing`이 `2 × radius_m`보다 작은 유닛은 로드 오류다.
+
+**근거:** 결정론적이고, 생성할 때 모델이 겹치지 않으며, 정사각형 footprint에서는 빌드의 기존 규칙(`columns = ceil(sqrt(squad_size))`)과 같아진다.
+
+**바뀌는 절:** [배치와 위치 지정 §5](Deployment%E2%80%90and%E2%80%90Placement#5-생성-위치-배정), [유닛 설계 문서의 로드 시 검증](Unit-Design-Document#로드-시-검증).
+
+**현재 빌드:** 한 변 4칸 이하의 정사각형 footprint만 지원한다. 직사각형 footprint(현재 로스터에서 한 변 최대 5칸)와 회전으로 넓힌다.
+
+## D-08 공중 고도
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 새 CSV 열 `altitude_m`. 공중 유닛은 반드시 적어야 하고, 지상 유닛은 비워야 한다(어기면 로드 오류). U06 Interceptor와 U09 Sky Bomber는 10 m에서 난다. 공중 모델은 움직이는 동안 고도를 유지하고, 히트박스는 `altitude_m`부터 `altitude_m + height_m`까지다.
+
+**근거:** 스크립트 궤적이 실제 3D 발사점을 갖는다. 사거리는 지면 평면에서 재므로([D-21](#d-21-사거리-측정과-정지-거리)) 고도 때문에 누가 누구에게 닿는지가 바뀌지 않는다.
+
+**바뀌는 절:** [유닛 수치](Unit%E2%80%90Stats), [투사체 사양 §3](Projectile%E2%80%90Spec#3-스크립트-궤적-u09-sky-bomber-u10-artillery-platform), [배치와 위치 지정 §5](Deployment%E2%80%90and%E2%80%90Placement#5-생성-위치-배정).
+
+**현재 빌드:** 이미 유닛별 고도가 있다. 새 열에서 읽는다.
+
+## D-09 아군 피해
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 없다. 직사 명중, 근접 명중, 범위 피해는 적 모델에게만 들어간다.
+
+**근거:** 근접 군단(Scout Swarm, 사거리 6 m)이 공성 범위 피해(반지름 7–8 m) 옆에서 싸울 때 자기편 포격에 맞으면 안 된다.
+
+**바뀌는 절:** [전투 규칙 §1](Combat%E2%80%90Rules#1-레이어와-대상-유효성)과 [§7](Combat%E2%80%90Rules#7-범위-피해), [투사체 사양 §4](Projectile%E2%80%90Spec#4-충돌).
+
+**현재 빌드:** Stage B 계획에 아군 피해가 들어 있다. 뺀다.
+
+## D-10 실드 회복
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 라운드 중에는 실드 HP가 회복되지 않는다. 매 라운드 시작 때 모든 모델은 HP와 실드 HP가 가득 찬 채로 생성된다([D-18](#d-18-footprint-유지)).
+
+**근거:** 실드는 라운드마다 한 번 쓰는 완충재다. 읽기 쉽고 밸런스를 잡기 쉽다.
+
+**바뀌는 절:** [전투 규칙 §6](Combat%E2%80%90Rules#6-피해-파이프라인).
+
+**현재 빌드:** 실드가 3초 동안 맞지 않으면 다시 찬다. 회복을 없앤다.
+
+## D-11 호 길이 LUT 정확도
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 스크립트 궤적 투사체는 발사할 때 64구간 호 길이 표를 만든다. 각 구간에는 Simpson 공식을 쓴다. 역변환은 이진 탐색과 선형 보간으로 한다. 남은 호 길이가 `speed × dt` 이하가 되면 마지막 스텝은 `ImpactPoint`에 맞춘다. 구현은 닫힌 해를 대신 써도 된다.
+
+**예상 오차(현재 로스터가 쏠 수 있는 모든 궤적에서 측정):** 위치 오차 1 cm 미만, 정수 틱 단위 비행 시간은 정확한 호 길이와 같다.
+
+**바뀌는 절:** [투사체 사양 §3.1](Projectile%E2%80%90Spec#31-호-길이-전진).
+
+**현재 빌드:** 포탄이 탄도 궤적으로 난다. [D-14](#d-14-스크립트-궤적의-충돌-규칙) 참고.
+
+## D-12 결정론
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 같은 플랫폼의 같은 빌드에 같은 배치와 시드를 주면 반드시 같은 라운드가 나와야 한다. 모든 난수는 라운드마다 시드를 넣는 난수 생성기 하나에서 나온다. 현재 CSV는 조준 퍼짐이 모두 0이라 난수가 필요 없다. 모든 반복은 슬롯 순서로 돈다([D-03](#d-03-같은-거리-대상의-동률-처리)). 플랫폼이나 빌드가 달라도 비트 단위로 같을 필요는 없다.
+
+**바뀌는 절:** 위에서 참조한 순서 규칙 말고는 없다.
+
+**현재 빌드:** 맞다(시드 난수, 슬롯 순서, 실행 비교용 상태 해시). 네이티브 빌드와 웹 빌드의 해시가 다를 수 있는데, 이 결정은 그것을 허용한다.
+
+## D-13 근접 피해 전달
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 트리거 볼륨은 없다. 근접 모델의 쿨다운이 끝났고 교전 중인 대상이 `range` 안(U01은 6 m, [D-21](#d-21-사거리-측정과-정지-거리) 방식으로 잼)에 있으면, 그 자리에서 피해 사건 `hits_or_shots_per_attack`개를 낸다.
+
+**바뀌는 절:** [전투 규칙 §3](Combat%E2%80%90Rules#3-이동)과 [§5](Combat%E2%80%90Rules#5-일제-사격).
+
+**현재 빌드:** 근접은 Stage B 계획에 있다. 이 규칙을 쓴다.
+
+## D-14 스크립트 궤적의 충돌 규칙
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 끝점 도착 때만 기폭한다. 스크립트 궤적은 지나가는 길의 모든 것을 무시하고, 고정된 `ImpactPoint`(발사 순간 대상의 지면 위치)에 도착했을 때 기폭한다.
+
+**근거:** 공성 포탄은 겨눈 곳에 떨어진다. 계속 움직이는 빠른 유닛은 폭발을 피하고, 느리거나 멈춘 유닛은 피하지 못한다. Artillery의 55 m/s 포탄이 130 m를 가는 데 약 2.7초가 걸리는데, 그동안 18 m/s의 Fast Raider는 약 48 m를 움직인다. 궤적의 비행 중 충돌 검사도 없어진다.
+
+**바뀌는 절:** [투사체 사양 §5.1](Projectile%E2%80%90Spec#51-스텝-안의-소멸-경계)과 [§5.2](Projectile%E2%80%90Spec#52-기폭-규칙-공성-궤적), [전투 규칙 §7](Combat%E2%80%90Rules#7-범위-피해).
+
+**현재 빌드:** 포탄이 무작위 퍼짐이 있는 탄도 궤적으로 날아가 처음 닿은 유닛을 맞힌다. 공성 무기는 끝점에서만 기폭하는 스크립트 궤적으로 바꾼다.
+
+## D-16 충돌과 소멸이 같은 시각일 때
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 명중 시각이 소멸 경계 시각과 같거나 그보다 이르면 명중으로 인정한다. 스크립트 궤적에서는 끝점 도착이 소멸이 아니라 기폭이다.
+
+**바뀌는 절:** [투사체 사양 §5.1](Projectile%E2%80%90Spec#51-스텝-안의-소멸-경계).
+
+## D-17 배치 칸 크기와 전장 크기
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** `CellSize = 2 m`. 전장은 32 × 68칸(64 m × 136 m)이다:
+
+| 행 | 영역 |
+|---|---|
+| 0–13 | 플레이어 배치 구역 |
+| 14–53 | 중립 지대, 배치 불가 |
+| 54–67 | 상대 배치 구역 |
+
+양쪽 맨 앞 행의 중심은 82 m, 양쪽 맨 뒤 행의 중심은 134 m 떨어져 있다.
+
+**근거:** 대부분의 유닛은 전진해야 쏠 수 있고, 시작할 때 건너편에 닿는 것은 공성 유닛뿐이다.
+
+| 유닛 | 사거리 | 자기 맨 앞 행에서 적 구역으로 닿는 깊이 | 자기 맨 뒤 행에서 |
+|---|---:|---:|---:|
+| U10 Artillery Platform | 130 m | 48 m | 22 m |
+| U08 Railgun | 90 m | 8 m | — |
+| U09 Sky Bomber | 85 m | 3 m | — |
+| U02 Rifle Squad | 60 m | 22 m 전진해야 함 | — |
+| U06 Interceptor | 55 m | 27 m 전진해야 함 | — |
+| U03 Auto Cannon | 50 m | 32 m 전진해야 함 | — |
+
+어떤 유닛도 자기 맨 뒤 행에서 상대의 맨 뒤 행까지 닿지 않는다.
+
+**바뀌는 절:** [배치와 위치 지정 §1](Deployment%E2%80%90and%E2%80%90Placement#1-격자-모델).
+
+**현재 빌드:** 격자가 32 × 48이고 배치 구역은 14행이다. 32 × 68로 바꾸고, 구역은 14행 그대로 둔다.
+
+## D-18 footprint 유지
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 놓인 분대는 매치가 끝날 때까지 자기 footprint를 유지한다. 배치 단계 동안 그 단계에서 산 분대는 옮기거나, 돌리거나, 전액 환불로 뺄 수 있다. 이전 라운드에 놓은 분대는 제자리에 고정된다. 라운드가 시작되면 모든 분대가 자기 footprint에 온전한 상태로 생성되며, 이전 라운드에 파괴된 분대도 마찬가지다. 전투 중에는 격자가 관여하지 않는다.
+
+**근거:** 배치는 되돌릴 수 없는 결정이고, 매 라운드 군대 전체가 다시 싸우므로 플레이어가 내리는 결정은 배치뿐이다.
+
+**바뀌는 절:** [배치와 위치 지정 §6](Deployment%E2%80%90and%E2%80%90Placement#6-라운드-간-유지).
+
+**현재 빌드:** 라운드 하나만 돈다. 여러 라운드는 지금 빌드의 범위 밖이다.
+
+## D-19 경로 탐색과 모델 간 충돌 회피
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 전장이 장애물 없이 트여 있으므로 경로 탐색은 없다. 움직이는 모델은 대상으로 곧장 다가간다. 매 틱 모든 모델이 움직인 뒤, 같은 레이어에서 겹친 모델끼리 서로 밀어낸다. 겹친 양은 무게 `w = radius_m²`로 나눈다: 각 모델은 상대에게서 `overlap × w_other / (w_self + w_other)`만큼 멀어진다. 모든 밀기를 모아 한 번에 적용한 뒤, 모델을 전장 안에 붙잡아 둔다. 공중 모델과 지상 모델은 서로 밀지 않는다.
+
+**근거:** 큰 유닛은 작은 유닛을 밀어내고, 군단은 대상 위에 쌓이지 않고 주위로 퍼진다. Scout Swarm 모델들은 큰 대상을 근접 사거리 안에서 둘러쌀 수 있다.
+
+**바뀌는 절:** [전투 규칙 §3](Combat%E2%80%90Rules#3-이동).
+
+**현재 빌드:** 분리 무게가 모두 같다. `radius_m²`로 무게를 준다.
+
+## D-20 대상 유지
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 교전 중이 아닌 모델은 0.25초(8틱)마다, 그리고 지금 고른 대상이 죽거나 무효가 되면 그 즉시, 가장 가까운 유효한 적([D-21](#d-21-사거리-측정과-정지-거리)의 거리 기준)을 고르고 그쪽으로 움직인다. 고른 대상이 `range` 안에 들어오면 모델은 그 대상과 **교전**하고, 대상이 죽거나, 무효가 되거나, `range`를 벗어날 때까지 그 대상을 유지한다. 그러면 같은 틱에 다시 고른다. 피해 예약은 없다. 여러 모델이 같은 대상과 교전할 수 있고, 대상이 죽을 때 날아가던 탄은 버려진다([D-22](#d-22-직사-명중-판정)).
+
+**근거:** 유닛이 교전한 상대에 매달리기 때문에 값싼 차단 유닛이 화력을 흡수할 수 있고, 집중 사격에는 오버킬이라는 실제 대가가 따른다.
+
+**바뀌는 절:** [전투 규칙 §2](Combat%E2%80%90Rules#2-대상-선택), [유닛 설계 문서의 생명주기](Unit-Design-Document#유닛-생명주기).
+
+**현재 빌드:** 교전 중에도 0.25초마다 가장 가까운 적을 다시 고른다. 교전 중인 대상을 유지하도록 바꾼다.
+
+## D-21 사거리 측정과 정지 거리
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 모든 타게팅과 사거리 거리는 지면 평면(x, z)에서 중심 사이로 재며, 고도는 무시한다. 대상이 `range` 안에 들어오면 모델은 교전하고 발사할 수 있다. 대상이 `range`의 90% 안에 들 때까지는 계속 움직이고, 움직이는 동안에도 대상이 사거리 안이면 쏜다. 대상이 `range` 밖으로 나가면 놓아준다.
+
+**근거:** 10%의 여유 구간 덕분에 유닛이 사거리 끝에서 멈칫거리지 않는다. 지면 평면 거리를 쓰므로 공중 유닛이 자기 고도 때문에 사거리에서 밀리지 않는다.
+
+**바뀌는 절:** [전투 규칙 §2](Combat%E2%80%90Rules#2-대상-선택)와 [§3](Combat%E2%80%90Rules#3-이동).
+
+**현재 빌드:** 맞다(지면 평면 거리, 90%에서 멈춤). 바꿀 것 없음.
+
+## D-22 직사 명중 판정
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** `Straight` 탄은 매 틱 다시 조준한다. `target_leading = true`이면 대상의 예측 요격점을, 아니면 대상의 히트박스 중심을 겨누고, 그 점을 향해 직선으로 움직인다. 직사 투사체(`Straight`와 `GuidedProjectile`)는 자기 대상과만 충돌한다. 아군이든 적이든 다른 모델은 탄을 막지도, 맞지도 않는다. 맞기 전에 대상이 죽으면 투사체는 피해도 범위 피해도 없이 사라진다. 유도 미사일은 선회 속도 제한이 있는 조향을 그대로 쓴다([투사체 사양 §2](Projectile%E2%80%90Spec#2-유도-생명주기)). 충분히 급하게 돌지 못한 미사일은 빗나가고, 소멸할 때까지 아무 해 없이 날아간다. 조준 퍼짐은 0으로 둔다.
+
+**근거:** 직사는 살아 있는 대상을 절대 빗나가지 않으므로, 결과는 조준 잡음이 아니라 타게팅과 오버킬로 정해진다. 도달 표([투사체 사양 §5.3](Projectile%E2%80%90Spec#53-직사-탄-판정))로 모든 직사 무기가 최대 사거리에서 20 m/s로 달아나는 대상에게 수명과 비행 거리 한도 안에 닿는 것을 확인한다.
+
+**바뀌는 절:** [투사체 사양 §1.1](Projectile%E2%80%90Spec#11-비유도-직선탄-u02-u03-u04-u05-u07-u08), [§4](Projectile%E2%80%90Spec#4-충돌), [§5.3](Projectile%E2%80%90Spec#53-직사-탄-판정).
+
+**현재 빌드:** 포탄이 무작위 퍼짐이 있는 탄도 궤적으로 날아가 처음 닿은 유닛을 맞힌다. 직선 무기와 유도 무기에는 이 규칙을 쓴다.
+
+## D-23 방어력 공식
+
+**상태:** 결정 (2026-10-15)
+
+**결정:** 기본 규칙을 유지한다: 명중마다 `hp_damage = max(1, damage − armor)`, 정수 연산이며, HP에 들어가는 공격에만 적용한다([D-05](#d-05-실드와-방어력의-상호작용)).
+
+**근거:** 고정 방어력은 확실한 카운터다. 자잘한 피해는 두꺼운 방어력을 거의 뚫지 못하므로(Rifle Squad가 Shield Guard에게 주는 피해는 명중당 1), 장갑 유닛에는 대장갑 대응이 필요하다(Railgun은 명중당 580).
+
+**바뀌는 절:** 없음. [전투 규칙 §6](Combat%E2%80%90Rules#6-피해-파이프라인)에 이미 이 규칙이 있다.
+
+**현재 빌드:** 부동소수점으로 `max(damage − armor, 0.25 × damage)`를 쓴다. 최소 1인 고정 방어력, 정수 연산으로 바꾼다.
+
+## D-24 라운드 종료와 점수
+
+**상태:** 결정 (2026-10-15)
+
+**결정:**
+
+- 라운드는 최대 90초(2,700틱)다. 어느 한쪽에 살아 있는 모델이 없어지면 그 틱에 일찍 끝난다.
+- 피해는 틱 동안 더해지고, 죽음은 틱 끝에 함께 정해진다. HP가 0이 된 모델도 그 틱에 무기가 준비되어 있었다면 이미 발사했다.
+- 살아남은 모델마다 `floor(cost / squad_size)`점을 얻고, 한쪽의 점수는 살아남은 모델 점수의 합이다.
+- 점수가 높은 쪽이 라운드를 이긴다. 점수가 같으면 무승부이며, 같은 틱에 양쪽이 모두 전멸한 경우(0 : 0)도 여기에 든다.
+- 한쪽의 점수는 그쪽이 상대 플레이어에게 주는 피해다. 그 피해가 매치에 걸쳐 어떻게 쌓이는지는 이 사양 모음 밖의 매치 규칙이다.
+
+| 유닛 | 살아남은 모델당 점수 | 분대 전체 |
+|---|---:|---:|
+| U01 Scout Swarm | 2 | 48 |
+| U02 Rifle Squad | 8 | 96 |
+| U03 Auto Cannon | 75 | 150 |
+| U04 Shield Guard | 150 | 150 |
+| U05 Fast Raider | 58 | 174 |
+| U06 Interceptor | 50 | 200 |
+| U07 Field Support | 200 | 200 |
+| U08 Railgun | 250 | 250 |
+| U09 Sky Bomber | 275 | 275 |
+| U10 Artillery Platform | 300 | 300 |
+
+**근거:** 라운드는 살아남은 것을, 그 비용만큼 보상한다. 값싼 모델 묶음은 살아남은 모델마다 점수를 내되 내림한다.
+
+**바뀌는 절:** [전투 규칙 §8](Combat%E2%80%90Rules#8-라운드-종료와-점수), [유닛 설계 문서의 틱별 처리 순서](Unit-Design-Document#틱별-처리-순서).
+
+**현재 빌드:** 60초 제한과 체력 가중 남은 가치를 쓴다. 90초로 바꾸고, 체력 가중 없이 살아남은 모델마다 `floor(cost / squad_size)`로 바꾼다.
+
+## 승인된 제안
+
+다음 규칙은 **[제안]** 또는 **[이월 제안]** 태그가 붙어 있었다. 쓰인 그대로 승인되었고, 이제 **[결정]** 태그가 붙는다:
+
+- 모델별 일제 사격: 한 번의 공격은 모델 자기 대상에게 `hits_or_shots_per_attack`발을 쏜다([전투 규칙 §5](Combat%E2%80%90Rules#5-일제-사격)).
+- 평탄한 범위 피해 감쇠, 그리고 기폭 한 번에 모델마다 피해 한 번([전투 규칙 §7](Combat%E2%80%90Rules#7-범위-피해)).
+- 선회 속도 제한이 있는 유도([투사체 사양 §2](Projectile%E2%80%90Spec#2-유도-생명주기)).
+- 발사할 때 끝점이 고정되는 스크립트 궤적([투사체 사양 §3](Projectile%E2%80%90Spec#3-스크립트-궤적-u09-sky-bomber-u10-artillery-platform)).
+- 수명과 비행 거리 한도 중 먼저 오는 쪽에서의 소멸, 그리고 스텝 안의 소멸 경계([투사체 사양 §5](Projectile%E2%80%90Spec#5-소멸과-기폭), [§5.1](Projectile%E2%80%90Spec#51-스텝-안의-소멸-경계)).
+- UI에 알리는 배치 거절 사유([배치와 위치 지정 §4](Deployment%E2%80%90and%E2%80%90Placement#4-점유-검사)).
+- 새 열까지 넓힌 로드 시 검증([유닛 설계 문서](Unit-Design-Document#로드-시-검증)).
